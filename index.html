@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:">
+<title>GST Recon — GSTR-2B vs purchase register, offline</title>
+<style>
+  :root { --bg:#f7f6f2; --card:#fff; --ink:#1c1b19; --mute:#6b6862; --line:#e4e1da; --ok:#1f7a4d; --warn:#a15c00; --bad:#b42318; --acc:#2f4fd8; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; background:var(--bg); color:var(--ink); }
+  header { padding:28px 32px 8px; max-width:1180px; margin:auto; }
+  h1 { margin:0; font-size:24px; letter-spacing:-.01em; }
+  header p { margin:4px 0 0; color:var(--mute); }
+  main { max-width:1180px; margin:auto; padding:8px 32px 48px; }
+  .drops { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin:16px 0; }
+  .drop { background:var(--card); border:1.5px dashed var(--line); border-radius:12px; padding:20px; cursor:pointer; }
+  .drop.ready { border-style:solid; border-color:var(--ok); }
+  .drop b { display:block; font-size:16px; }
+  .drop small { color:var(--mute); }
+  .drop .file { margin-top:8px; font-weight:600; color:var(--ok); }
+  .row { display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+  button { font:inherit; border:0; border-radius:8px; padding:10px 18px; background:var(--acc); color:#fff; font-weight:600; cursor:pointer; }
+  button.ghost { background:transparent; color:var(--acc); border:1px solid var(--line); }
+  button:disabled { opacity:.45; cursor:default; }
+  label.tol { color:var(--mute); font-size:14px; }
+  input[type=number] { width:70px; padding:6px; border:1px solid var(--line); border-radius:6px; }
+  .err { color:var(--bad); margin:8px 0; }
+  .kpis { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin:20px 0; }
+  .kpi { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 16px; }
+  .kpi span { color:var(--mute); font-size:13px; }
+  .kpi strong { display:block; font-size:22px; font-variant-numeric:tabular-nums; }
+  .tabs { display:flex; gap:6px; flex-wrap:wrap; margin:8px 0; }
+  .tabs button { background:var(--card); color:var(--ink); border:1px solid var(--line); font-weight:500; padding:6px 12px; }
+  .tabs button.on { background:var(--ink); color:#fff; border-color:var(--ink); }
+  table { width:100%; border-collapse:collapse; background:var(--card); border:1px solid var(--line); border-radius:12px; overflow:hidden; font-size:13.5px; }
+  th, td { padding:8px 10px; border-bottom:1px solid var(--line); text-align:left; vertical-align:top; }
+  th { background:#f1efe9; font-weight:600; position:sticky; top:0; }
+  td.n { text-align:right; font-variant-numeric:tabular-nums; }
+  .pill { display:inline-block; padding:2px 8px; border-radius:99px; font-size:12px; font-weight:600; white-space:nowrap; }
+  .s0,.s1 { background:#e3f3ea; color:var(--ok); } .s2,.s3 { background:#fdf0dc; color:var(--warn); } .s4,.s5 { background:#fde7e6; color:var(--bad); }
+  .privacy { margin-top:28px; color:var(--mute); font-size:13px; }
+  @media (max-width:760px){ .drops,.kpis{grid-template-columns:1fr 1fr;} }
+</style>
+</head>
+<body>
+<header>
+  <h1>GST Recon</h1>
+  <p>Match your GSTR-2B with your purchase register in seconds. Runs entirely in this browser tab — your files are never uploaded.</p>
+</header>
+<main>
+  <div class="drops">
+    <div class="drop" id="dropBooks" tabindex="0" role="button">
+      <b>1 · Purchase register</b>
+      <small>Excel (.xlsx) or CSV export from Tally, Busy, Zoho or Excel. Needs columns for supplier GSTIN, invoice no., date, taxable value and tax.</small>
+      <div class="file" id="fileBooks"></div>
+    </div>
+    <div class="drop" id="drop2b" tabindex="0" role="button">
+      <b>2 · GSTR-2B (B2B sheet)</b>
+      <small>The GSTR-2B Excel exactly as downloaded from the GST portal — the B2B sheet is picked automatically.</small>
+      <div class="file" id="file2b"></div>
+    </div>
+  </div>
+  <input type="file" id="inBooks" accept=".xlsx,.csv,text/csv" hidden>
+  <input type="file" id="in2b" accept=".xlsx,.csv,text/csv" hidden>
+  <div class="row">
+    <button id="run" disabled>Reconcile</button>
+    <button class="ghost" id="demo">Try with sample data</button>
+    <label class="tol">Tolerance ₹ <input type="number" id="tol" value="1" min="0" step="0.5"></label>
+    <label class="tol">Date window (days) <input type="number" id="days" value="5" min="0" step="1"></label>
+  </div>
+  <div class="err" id="err" role="alert"></div>
+  <section id="out" hidden>
+    <div class="kpis">
+      <div class="kpi"><span>ITC safe to claim</span><strong id="kSafe"></strong></div>
+      <div class="kpi"><span>ITC at risk (books)</span><strong id="kRisk"></strong></div>
+      <div class="kpi"><span>Invoices matched</span><strong id="kMatched"></strong></div>
+      <div class="kpi"><span>Need action</span><strong id="kAction"></strong></div>
+    </div>
+    <div class="row" style="justify-content:space-between">
+      <div class="tabs" id="tabs"></div>
+      <button class="ghost" id="export">Download action list (CSV)</button>
+    </div>
+    <table><thead><tr><th>Status</th><th>Supplier</th><th>Invoice (books / 2B)</th><th>Date</th><th class="n">Tax books</th><th class="n">Tax 2B</th><th class="n">Diff</th><th>Action</th></tr></thead><tbody id="rows"></tbody></table>
+  </section>
+  <p class="privacy">Privacy: no network requests, no analytics, nothing stored. Close the tab and the data is gone. Always verify results before filing — this tool assists, it does not replace professional judgement.</p>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>
