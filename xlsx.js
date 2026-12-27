@@ -60,7 +60,8 @@ const colIndex = (ref) => { let n = 0; for (const ch of ref.replace(/\d+/g, ''))
 /** Read a workbook → [{ name, rows: string[][] }] in workbook order. */
 export async function readXlsx(buf) {
   const zip = readZip(buf);
-  const get = async (path) => (zip.has(path) ? zip.get(path)() : '');
+  // Some generators prefix every tag (<x:row>); drop the prefix.
+  const get = async (path) => (zip.has(path) ? (await zip.get(path)()).replace(/<(\/?)x:/g, '<$1') : '');
   const shared = [...(await get('xl/sharedStrings.xml')).matchAll(/<si>([\s\S]*?)<\/si>/g)].map((m) => textOf(m[1]));
   const wb = await get('xl/workbook.xml');
   const rels = await get('xl/_rels/workbook.xml.rels');

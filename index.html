@@ -26,6 +26,8 @@
   label.tol { color:var(--mute); font-size:14px; }
   input[type=number] { width:70px; padding:6px; border:1px solid var(--line); border-radius:6px; }
   .err { color:var(--bad); margin:8px 0; }
+  .warn { margin:16px 0 0; padding:10px 14px 10px 30px; background:#fdf0dc; color:var(--warn); border-radius:8px; }
+  .warn:empty { display:none; }
   .kpis { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin:20px 0; }
   .kpi { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 16px; }
   .kpi span { color:var(--mute); font-size:13px; }
@@ -38,7 +40,7 @@
   th { background:#f1efe9; font-weight:600; position:sticky; top:0; }
   td.n { text-align:right; font-variant-numeric:tabular-nums; }
   .pill { display:inline-block; padding:2px 8px; border-radius:99px; font-size:12px; font-weight:600; white-space:nowrap; }
-  .s0,.s1 { background:#e3f3ea; color:var(--ok); } .s2,.s3 { background:#fdf0dc; color:var(--warn); } .s4,.s5 { background:#fde7e6; color:var(--bad); }
+  .s0,.s1 { background:#e3f3ea; color:var(--ok); } .s2,.s3,.s7,.s9 { background:#fdf0dc; color:var(--warn); } .s4,.s5,.s6,.s8 { background:#fde7e6; color:var(--bad); }
   .privacy { margin-top:28px; color:var(--mute); font-size:13px; }
   @media (max-width:760px){ .drops,.kpis{grid-template-columns:1fr 1fr;} }
 </style>
@@ -71,8 +73,9 @@
   </div>
   <div class="err" id="err" role="alert"></div>
   <section id="out" hidden>
+    <ul class="warn" id="warn"></ul>
     <div class="kpis">
-      <div class="kpi"><span>ITC safe to claim</span><strong id="kSafe"></strong></div>
+      <div class="kpi"><span>Matched ITC (2B: available)</span><strong id="kSafe"></strong></div>
       <div class="kpi"><span>ITC at risk (books)</span><strong id="kRisk"></strong></div>
       <div class="kpi"><span>Invoices matched</span><strong id="kMatched"></strong></div>
       <div class="kpi"><span>Need action</span><strong id="kAction"></strong></div>
@@ -83,7 +86,7 @@
     </div>
     <table><thead><tr><th>Status</th><th>Supplier</th><th>Invoice (books / 2B)</th><th>Date</th><th class="n">Tax books</th><th class="n">Tax 2B</th><th class="n">Diff</th><th>Action</th></tr></thead><tbody id="rows"></tbody></table>
   </section>
-  <p class="privacy">Privacy: no network requests, no analytics, nothing stored. Close the tab and the data is gone. Always verify results before filing — this tool assists, it does not replace professional judgement.</p>
+  <p class="privacy">Privacy: your files are read only on this computer and never sent anywhere. No analytics, nothing stored. Close the tab and the data is gone. Not covered yet: credit/debit notes, amendments (B2BA), imports and ISD. The tool can't judge blocked credits (section 17(5)). Always verify results before filing — this tool assists, it does not replace professional judgement.</p>
 </main>
 <script type="module" src="app.js"></script>
 </body>

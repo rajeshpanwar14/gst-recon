@@ -1,4 +1,4 @@
-import { loadCsv, loadSheets, reconcile, toCsv, STATUS } from './recon.js';
+import { parseCsv, loadTable, loadSheets, reconcile, toCsv, STATUS } from './recon.js';
 import { readXlsx } from './xlsx.js';
 
 const $ = (id) => document.getElementById(id);
@@ -32,12 +32,13 @@ wireDrop('drop2b', 'in2b', 'g2bText', 'file2b');
 function run() {
   $('err').textContent = '';
   try {
-    const load = (v, label) => (typeof v === 'string' ? loadCsv(v, label) : loadSheets(v.sheets, label).records);
+    const load = (v, label) => (typeof v === 'string' ? loadTable(parseCsv(v), label) : loadSheets(v.sheets, label));
     const books = load(state.booksText, 'purchase register');
     const g2b = load(state.g2bText, 'GSTR-2B');
-    const { results, summary } = reconcile(books, g2b, { tolerance: Number($('tol').value) || 0, dateDays: Number($('days').value) || 0 });
+    const { results, summary } = reconcile(books.records, g2b.records, { skipped: books.skipped, tolerance: Number($('tol').value) || 0, dateDays: Number($('days').value) || 0 });
     state.results = results;
-    $('kSafe').textContent = inr(summary.safeItc);
+    $('kSafe').textContent = inr(summary.matchedItc);
+    $('warn').replaceChildren(...[...books.warnings, ...g2b.warnings].map((w) => { const li = document.createElement('li'); li.textContent = w; return li; }));
     $('kRisk').textContent = inr(summary.atRisk);
     const matched = summary.byStatus[STATUS.MATCHED].count + summary.byStatus[STATUS.MATCHED_FORMAT].count;
     $('kMatched').textContent = `${matched} / ${summary.total}`;
